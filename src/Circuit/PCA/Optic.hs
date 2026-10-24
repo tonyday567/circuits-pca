@@ -120,7 +120,7 @@ morphismAsLens m = fromClassical $ \s ->
 
 -- | Inverse of 'morphismAsLens'.
 --
--- >>> let l = fromClassical (\s -> (s * 2, \i -> s + i)) :: Lens Int Int Int Int
+-- >>> let l = fromClassical (\s -> (s * 2, \i -> s + i)) :: Circuit.PCA.Optic.Lens Int Int Int Int
 -- >>> let m = lensAsMorphism l :: Morphism (Mono Int Int) (Mono Int Int)
 -- >>> let (o, put) = applyLens m 5 in (o, put 3)
 -- (10,8)
