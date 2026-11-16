@@ -25,6 +25,7 @@ import Circuit.PCA (PCAModel (..), projectRows)
 import Circuit.PCA.Lin (fromMatrix, multM, toMatrix, transpose2)
 import Control.Category
 import Harpie.Array.Storable (Array)
+import Harpie.Array.Storable qualified as A
 import Numeric.LinearAlgebra qualified as LA
 import Prelude hiding (id, (.))
 
@@ -32,23 +33,21 @@ import Prelude hiding (id, (.))
 subtractMeanD :: Array Double -> Diff' (Array Double) (Array Double)
 subtractMeanD mean =
   Diff $ \x ->
-    case (toMatrix x, toMatrix mean) of
-      (Just m, Just muM) ->
-        let muFlat = LA.flatten muM
-            xc = fromMatrix (m - LA.asRow muFlat)
+    case toMatrix x of
+      Just m ->
+        let xc = fromMatrix (m - LA.asRow (A.asVector mean))
          in (xc, id)
-      _ -> error "Circuit.PCA.Diff.subtractMeanD: rank-2 input and rank-1 mean expected"
+      Nothing -> error "Circuit.PCA.Diff.subtractMeanD: rank-2 input and rank-1 mean expected"
 
 -- | Add a constant mean row.
 addMeanD :: Array Double -> Diff' (Array Double) (Array Double)
 addMeanD mean =
   Diff $ \x ->
-    case (toMatrix x, toMatrix mean) of
-      (Just m, Just muM) ->
-        let muFlat = LA.flatten muM
-            xbar = fromMatrix (m + LA.asRow muFlat)
+    case toMatrix x of
+      Just m ->
+        let xbar = fromMatrix (m + LA.asRow (A.asVector mean))
          in (xbar, id)
-      _ -> error "Circuit.PCA.Diff.addMeanD: rank-2 input and rank-1 mean expected"
+      Nothing -> error "Circuit.PCA.Diff.addMeanD: rank-2 input and rank-1 mean expected"
 
 -- | Multiply on the right by a fixed matrix.
 multMD :: Array Double -> Diff' (Array Double) (Array Double)
@@ -73,6 +72,9 @@ projectRowsD model = reconstructD model . scoresD model
 
 -- | Mean-squared reconstruction error, differentiable with respect to the
 -- input array.
+--
+-- The component columns must be orthonormal, as they are in a fitted PCA
+-- model. Raw 'PCAModel' construction can violate that assumption.
 --
 -- Forward: @loss = (1/n) * ||x - projectRows model x||²@
 -- Pullback: @dloss/dx = (2/n) * (x - projectRows model x)@
