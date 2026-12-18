@@ -1,7 +1,7 @@
 # circuits-pca
 
 Principal component analysis as a **residual-ownership** protocol on the
-circuits stack, with **harpie** arrays and **hmatrix** BLAS/SVD underneath.
+circuits stack, with **numhask-array** arrays and **hmatrix** BLAS/SVD underneath.
 
 Design notes live in the parent library:
 
@@ -58,14 +58,14 @@ Dependencies (local packages in `cabal.project`):
 | `circuits` | `Dagger` / traced vocabulary (protocol home) |
 | `circuits-ad` | reverse-mode sibling (diff-through-PCA later) |
 | `numhask` 0.14 | numeric hierarchy |
-| `harpie` | array API |
-| `hmatrix` | BLAS mult + thin SVD (via `Harpie.Hmatrix`) |
+| `numhask-array` | array API |
+| `hmatrix` | BLAS mult + thin SVD (via `NumHask.Array.Hmatrix`) |
 
 ## usage
 
 ```haskell
 import Circuit.PCA
-import Harpie.Array.Storable qualified as A
+import NumHask.Array.Storable qualified as A
 
 x :: A.Array Double
 x = A.array [4, 2] ([1, 1, 2, 2, 3, 3, 4, 4] :: [Double])
@@ -88,10 +88,10 @@ row' = setMajor model maj row   -- ≈ row when row is in the span
 ## performance
 
 Hot path is hmatrix/BLAS (`multM`, `thinSVD`). Protocol types (`Optic`,
-`PCAModel`) are thin. Meter later with `circuits-meter` / `harpie-perf`
-patterns (`~/haskell/harpie-perf`).
+`PCAModel`) are thin. Meter later with `circuits-meter` / `numhask-array-perf`
+patterns (`~/haskell/numhask-array-perf`).
 
 ## status
 
 0.1 — batch PCA, product optic, smoke tests. Not yet: streaming PCA,
-diff through SVD, fixed-shape harpie path, randomised SVD.
+diff through SVD, fixed-shape numhask-array path, randomised SVD.

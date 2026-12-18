@@ -4,8 +4,8 @@
 --
 -- The dagger promise used here is the array transpose: covariance on the
 -- feature side is @X† X@ via transpose-compose (up to scaling). Spectral
--- work is delegated to hmatrix (same bridge pattern as @Harpie.Hmatrix@,
--- which is flag-gated in harpie).
+-- work is delegated to hmatrix (same bridge pattern as @NumHask.Array.Hmatrix@,
+-- which is flag-gated in numhask-array).
 module Circuit.PCA.Lin
   ( -- * Layout
     nSamples,
@@ -30,8 +30,8 @@ where
 
 import Data.Vector.Storable qualified as VS
 import Data.Vector.Unboxed qualified as VU
-import Harpie.Array.Storable (Array)
-import Harpie.Array.Storable qualified as A
+import NumHask.Array.Storable (Array)
+import NumHask.Array.Storable qualified as A
 import Numeric.LinearAlgebra (Matrix, cols, flatten, reshape, rows, (<>))
 import Numeric.LinearAlgebra qualified as LA
 import Prelude hiding ((<>))

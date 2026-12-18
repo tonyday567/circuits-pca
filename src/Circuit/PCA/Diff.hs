@@ -24,8 +24,8 @@ import Circuit.Diff.Circuit (Diff, Diff', pattern Diff)
 import Circuit.PCA (PCAModel (..), projectRows)
 import Circuit.PCA.Lin (fromMatrix, multM, toMatrix, transpose2)
 import Control.Category
-import Harpie.Array.Storable (Array)
-import Harpie.Array.Storable qualified as A
+import NumHask.Array.Storable (Array)
+import NumHask.Array.Storable qualified as A
 import Numeric.LinearAlgebra qualified as LA
 import Prelude hiding (id, (.))
 

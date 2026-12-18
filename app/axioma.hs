@@ -12,8 +12,8 @@ import Circuit.PCA.Diff
 import Control.Exception (SomeException, evaluate, try)
 import Data.Vector.Storable qualified as VS
 import Data.Vector.Unboxed qualified as VU
-import Harpie.Array.Storable (Array)
-import Harpie.Array.Storable qualified as A
+import NumHask.Array.Storable (Array)
+import NumHask.Array.Storable qualified as A
 import Numeric.LinearAlgebra qualified as LA
 import System.Exit (exitFailure, exitSuccess)
 import Prelude

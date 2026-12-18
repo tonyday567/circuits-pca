@@ -1,6 +1,6 @@
 {-# LANGUAGE NamedFieldPuns #-}
 
--- | Principal component analysis as optic residual ownership over harpie arrays.
+-- | Principal component analysis as optic residual ownership over numhask-array arrays.
 --
 -- Pipeline (see circuits @examples\/pca.md@):
 --
@@ -43,8 +43,8 @@ import Circuit.Diff.Circuit ()
 import Circuit.PCA.Lin
 import Circuit.PCA.Optic
 import Data.Vector.Storable qualified as VS
-import Harpie.Array.Storable (Array)
-import Harpie.Array.Storable qualified as A
+import NumHask.Array.Storable (Array)
+import NumHask.Array.Storable qualified as A
 import Numeric.LinearAlgebra qualified as LA
 import Prelude
 
