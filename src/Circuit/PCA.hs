@@ -1,20 +1,22 @@
 {-# LANGUAGE NamedFieldPuns #-}
 
--- | Principal component analysis as optic residual ownership over numhask-array arrays.
+-- | Principal component analysis with a residual-owning row lens over
+-- numhask-array arrays.
 --
--- Pipeline (see circuits @examples\/pca.md@):
+-- Pipeline:
 --
 -- @
 -- center → dagger-compose (Gram / SVD of centered data) → spectral cut
---       → Optic (,) with major = focus, minor = owned residual
+--       → scores / reconstruction with rowLens (major scores focus, minor residual owned)
 -- @
 --
--- 'Dagger' from circuits promises reverse wires; here reverse is matrix
--- transpose and the spectral cut is hmatrix. The keep\/discard protocol is
--- 'Circuit.PCA.Optic.Lens' — hinge table cell A (own + finite residual).
---
--- 'circuits-ad' is a sibling dependency for reverse-mode work on surrounding
--- nets; this module does not yet differentiate through the spectral cut.
+-- 'rowLens' is a point-dependent 'Circuit.Poly.Lens' built with
+-- 'Circuit.Poly.lens'; replacing scores re-adds the previous reconstruction
+-- residual. The shared 'Circuit.Diff.Diff' carrier supplies reverse-mode work
+-- on the use of a fitted model; this module does not yet differentiate
+-- through the spectral cut. PCA keeps the principal summand as focus and the
+-- minor complement as owned residual without sealing it with
+-- 'Circuit.Trace.trace'.
 module Circuit.PCA
   ( -- * Model
     PCAModel (..),
@@ -32,16 +34,13 @@ module Circuit.PCA
     setMajor,
 
     -- * Re-exports
-    module Circuit.PCA.Optic,
     module Circuit.PCA.Lin,
   )
 where
 
--- circuits-ad: reverse-mode sibling; kept linked for diff-through-PCA work.
-
 import Circuit.Diff.Circuit ()
 import Circuit.PCA.Lin
-import Circuit.PCA.Optic
+import Circuit.Poly (Lens, applyLens, lens)
 import Data.Vector.Storable qualified as VS
 import NumHask.Array.Storable (Array)
 import NumHask.Array.Storable qualified as A
@@ -128,26 +127,26 @@ projectRows model x = reconstruct model (scores model x)
 rowLens ::
   PCAModel ->
   Lens (VS.Vector Double) (VS.Vector Double) (VS.Vector Double) (VS.Vector Double)
-rowLens PCAModel {pcaComponents, pcaMean} =
-  fromClassical $ \row ->
-    let meanV = A.asVector pcaMean
-        xc = VS.zipWith (-) row meanV
-     in case toMatrix pcaComponents of
-          Nothing -> error "Circuit.PCA.rowLens: components not rank-2"
-          Just vk ->
-            let sc = LA.flatten (LA.asRow xc LA.<> vk)
-                recon = VS.zipWith (+) meanV (LA.flatten (LA.asRow sc LA.<> LA.tr vk))
-                err = VS.zipWith (-) row recon
-             in ( sc,
-                  \sc' ->
-                    let recon' = VS.zipWith (+) meanV (LA.flatten (LA.asRow sc' LA.<> LA.tr vk))
-                     in VS.zipWith (+) recon' err
-                )
+rowLens PCAModel {pcaComponents, pcaMean} = lens get put
+  where
+    meanV = A.asVector pcaMean
+    vk = case toMatrix pcaComponents of
+      Nothing -> error "Circuit.PCA.rowLens: components not rank-2"
+      Just v -> v
+    scoresFor row =
+      let xc = VS.zipWith (-) row meanV
+       in LA.flatten (LA.asRow xc LA.<> vk)
+    reconFor sc =
+      VS.zipWith (+) meanV (LA.flatten (LA.asRow sc LA.<> LA.tr vk))
+    get = scoresFor
+    put row sc' =
+      let residual = VS.zipWith (-) row (reconFor (scoresFor row))
+       in VS.zipWith (+) (reconFor sc') residual
 
 -- | View major scores of one row.
 viewMajor :: PCAModel -> VS.Vector Double -> VS.Vector Double
-viewMajor model row = view (rowLens model) row
+viewMajor model row = fst (applyLens (rowLens model) row)
 
 -- | Set major scores of one row (residual error held from @row@).
 setMajor :: PCAModel -> VS.Vector Double -> VS.Vector Double -> VS.Vector Double
-setMajor model sc row = set (rowLens model) sc row
+setMajor model sc row = snd (applyLens (rowLens model) row) sc

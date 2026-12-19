@@ -9,14 +9,12 @@ author: Tony Day
 maintainer: tonyday567@gmail.com
 homepage: https://github.com/tonyday567/circuits-pca#readme
 bug-reports: https://github.com/tonyday567/circuits-pca/issues
-synopsis: PCA as dagger-compose + Optic (,) residual, over numhask-array arrays
+synopsis: PCA with a residual-owning Circuit.Poly row lens over numhask-array arrays
 description:
-  Principal component analysis as a residual-ownership protocol on circuits:
-  build a self-adjoint Gram matrix via dagger-shaped transpose compose,
-  spectrally cut with hmatrix (through numhask-array), and keep / discard axes
-  with the free-Tambara product optic packing.
-
-  See also the design card in circuits: examples/pca.md.
+  Principal component analysis on circuits: center columns, fit via thin SVD
+  with hmatrix (through numhask-array), then project, reconstruct, and expose
+  a point-dependent Circuit.Poly row lens that retains reconstruction residual
+  when scores are replaced.
 
 build-type: Simple
 tested-with:
@@ -54,7 +52,6 @@ library
     Circuit.PCA
     Circuit.PCA.Diff
     Circuit.PCA.Lin
-    Circuit.PCA.Optic
 
   build-depends:
     base >=4.20 && <5,
@@ -71,6 +68,7 @@ executable circuits-pca-axioma
   main-is: axioma.hs
   build-depends:
     base >=4.20 && <5,
+    circuits >=0.3 && <0.4,
     circuits-diff >=0.1 && <0.2,
     circuits-pca,
     hmatrix >=0.20 && <0.22,

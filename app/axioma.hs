@@ -9,6 +9,7 @@ import Circuit.PCA.Diff
     reconstructionLossD,
     scoresD,
   )
+import Circuit.Poly (Lens, applyLens, lens)
 import Control.Exception (SomeException, evaluate, try)
 import Data.Vector.Storable qualified as VS
 import Data.Vector.Unboxed qualified as VU
@@ -88,6 +89,51 @@ nonzeroV = VS.any (\x -> abs x > 1e-6)
 
 almostEqEps :: Double -> Double -> Double -> Bool
 almostEqEps eps a b = abs (a - b) < eps
+
+almostEqEpsV :: Double -> VS.Vector Double -> VS.Vector Double -> Bool
+almostEqEpsV eps a b =
+  VS.length a == VS.length b
+    && VS.and (VS.zipWith (almostEqEps eps) a b)
+
+-- | Classical pair face for one row, the old get\/put shape of 'rowLens'.
+classicalRowFace :: PCAModel -> VS.Vector Double -> (VS.Vector Double, VS.Vector Double -> VS.Vector Double)
+classicalRowFace model row =
+  case toMatrix (pcaComponents model) of
+    Nothing -> error "classicalRowFace: components not rank-2"
+    Just vk ->
+      let meanV = A.asVector (pcaMean model)
+          xc = VS.zipWith (-) row meanV
+          sc = LA.flatten (LA.asRow xc LA.<> vk)
+          reconFor scv =
+            VS.zipWith (+) meanV (LA.flatten (LA.asRow scv LA.<> LA.tr vk))
+          err = VS.zipWith (-) row (reconFor sc)
+       in (sc, \sc' -> VS.zipWith (+) (reconFor sc') err)
+
+-- | Same row face expressed with Circuit.Poly.lens.
+polyRowFace :: PCAModel -> Lens (VS.Vector Double) (VS.Vector Double) (VS.Vector Double) (VS.Vector Double)
+polyRowFace model = lens get put
+  where
+    vk = case toMatrix (pcaComponents model) of
+      Nothing -> error "polyRowFace: components not rank-2"
+      Just v -> v
+    meanV = A.asVector (pcaMean model)
+    scoresFor row =
+      let xc = VS.zipWith (-) row meanV
+       in LA.flatten (LA.asRow xc LA.<> vk)
+    reconFor sc =
+      VS.zipWith (+) meanV (LA.flatten (LA.asRow sc LA.<> LA.tr vk))
+    get = scoresFor
+    put row sc' =
+      VS.zipWith (+) (reconFor sc') (VS.zipWith (-) row (reconFor (scoresFor row)))
+
+-- | Single-row reconstruction through the public 'reconstruct'.
+reconstructRow :: PCAModel -> VS.Vector Double -> VS.Vector Double
+reconstructRow model sc =
+  A.asVector (reconstruct model (A.array [1, VS.length sc] (VS.toList sc)))
+
+-- | Reconstruction residual for one row at scores @sc@.
+rowResidual :: PCAModel -> VS.Vector Double -> VS.Vector Double -> VS.Vector Double
+rowResidual model row sc = VS.zipWith (-) row (reconstructRow model sc)
 
 -- | Central-difference gradient of the reconstruction loss w.r.t. the flat
 -- input vector.
@@ -182,6 +228,43 @@ main = do
       maj2' = viewMajor model row2
   assert "view . set ~ id on major" (almostEqV maj2 maj2')
 
+  -- Off-subspace row lens: exact residual retention across two successive sets.
+  let modelND = fit 1 sampleNonDiagonal
+      rowOff = VS.fromList [1, 1] :: VS.Vector Double
+      scOff = viewMajor modelND rowOff
+      res0 = rowResidual modelND rowOff scOff
+      sc1 = VS.map (+ 2.5) scOff
+      row1 = setMajor modelND sc1 rowOff
+      res1 = rowResidual modelND row1 sc1
+      sc2 = VS.map (subtract 1.75) sc1
+      rowOff2 = setMajor modelND sc2 row1
+      res2 = rowResidual modelND rowOff2 sc2
+      meaningfulResidual = VS.maximum (VS.map abs res0) > 1e-2
+  assert "off-subspace fixture has meaningful residual" meaningfulResidual
+  -- Floating add/subtract roundoff is below 1e-12; a lost or reprojected
+  -- residual changes these vectors by O(1e-2) or more.
+  assert
+    "first set retains exact residual"
+    (almostEqEpsV 1e-12 res1 res0)
+  assert
+    "second successive set retains exact residual"
+    (almostEqEpsV 1e-12 res2 res0)
+
+  -- Circuit.Poly.lens row face matches the classical pair face and public rowLens.
+  let checkPolyRow row scNew =
+        let (getClassical, putClassical) = classicalRowFace modelND row
+            (getPoly, putPoly) = applyLens (polyRowFace modelND) row
+            (getPublic, putPublic) = applyLens (rowLens modelND) row
+         in getClassical == getPoly
+              && getPoly == getPublic
+              && putClassical scNew == putPoly scNew
+              && putPoly scNew == putPublic scNew
+      polyRows = [rowOff, VS.fromList [0, 0], VS.fromList [2, -1]]
+      polyScores = [VS.fromList [3.25], VS.fromList [-1.5]]
+  assert
+    "Circuit.Poly.lens row face matches classical and public faces"
+    (and [checkPolyRow row scNew | row <- polyRows, scNew <- polyScores])
+
   -- diff-through-PCA-use: reconstruction loss gradient vs finite differences
   let (_, pb) = runDiff (reconstructionLossD model) sample2d
       grad = A.asVector (pb 1.0)
@@ -189,8 +272,7 @@ main = do
   assert "reconstruction loss grad ~ finite diff" (almostEqV grad fd)
 
   -- All differentiable maps accept the rank-one mean of a real fitted model.
-  let modelND = fit 1 sampleNonDiagonal
-      scoresND = scores modelND sampleNonDiagonal
+  let scoresND = scores modelND sampleNonDiagonal
       (scoresActual, scoresPb) = runDiff (scoresD modelND) sampleNonDiagonal
       (reconstructActual, reconstructPb) = runDiff (reconstructD modelND) scoresND
       (projectActual, projectPb) = runDiff (projectRowsD modelND) sampleNonDiagonal

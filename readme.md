@@ -3,23 +3,19 @@
 Principal component analysis as a **residual-ownership** protocol on the
 circuits stack, with **numhask-array** arrays and **hmatrix** BLAS/SVD underneath.
 
-Design notes live in the parent library:
-
-- [`circuits/examples/pca.md`](../circuits/examples/pca.md) — hinge table, why `Dagger` is here  
-- [`circuits/examples/tambara.md`](../circuits/examples/tambara.md) — where `Optic (,)` comes from  
-
 ## hinge (cell A)
 
 ```text
                  residual ownership
               own ──────────────── seal
-    finite    Optic / PCA            Arr / open wire
+    finite    rowLens / PCA          Arr / open wire
     ∞         coinductive optic      Knot / Hyper
 ```
 
 PCA **owns** a finite residual (minor axes / reconstruction error). It does
-not `trace`-seal feedback. Spectral work is an interpreter; the packing is
-the free-Tambara product optic.
+not `trace`-seal feedback. Spectral work is an interpreter; `rowLens` is a
+point-dependent `Circuit.Poly.Lens` that re-adds the captured residual when
+setting scores.
 
 ## pipeline
 
@@ -31,7 +27,7 @@ centered X
   │ thin SVD  (same axes as eigendecomp of X†X)
   ▼
 loadings V_k , singular values
-  │ Optic (,)
+  │ rowLens (Circuit.Poly.lens)
   ▼
 focus = scores (major)     residual = minor / error (owned)
 ```
@@ -87,8 +83,8 @@ row' = setMajor model maj row   -- ≈ row when row is in the span
 
 ## performance
 
-Hot path is hmatrix/BLAS (`multM`, `thinSVD`). Protocol types (`Optic`,
-`PCAModel`) are thin. Meter later with `circuits-meter` / `numhask-array-perf`
+Hot path is hmatrix/BLAS (`multM`, `thinSVD`). Protocol types (`PCAModel`,
+row lens) are thin. Meter later with `circuits-meter` / `numhask-array-perf`
 patterns (`~/haskell/numhask-array-perf`).
 
 ## status
