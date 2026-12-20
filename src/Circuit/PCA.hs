@@ -10,8 +10,8 @@
 --       → scores / reconstruction with rowLens (major scores focus, minor residual owned)
 -- @
 --
--- 'rowLens' is a point-dependent 'Circuit.Poly.Lens' built with
--- 'Circuit.Poly.lens'; replacing scores re-adds the previous reconstruction
+-- 'rowLens' is a point-dependent 'Circuit.Channel.Lens' built with
+-- 'Circuit.Channel.lens'; replacing scores re-adds the previous reconstruction
 -- residual. The shared 'Circuit.Diff.Diff' carrier supplies reverse-mode work
 -- on the use of a fitted model; this module does not yet differentiate
 -- through the spectral cut. PCA keeps the principal summand as focus and the
@@ -38,9 +38,9 @@ module Circuit.PCA
   )
 where
 
+import Circuit.Channel (Lens, applyLens, lens)
 import Circuit.Diff.Circuit ()
 import Circuit.PCA.Lin
-import Circuit.Poly (Lens, applyLens, lens)
 import Data.Vector.Storable qualified as VS
 import NumHask.Array.Storable (Array)
 import NumHask.Array.Storable qualified as A
@@ -126,7 +126,7 @@ projectRows model x = reconstruct model (scores model x)
 -- space (owned). @put@ replaces scores and re-adds the previous residual.
 rowLens ::
   PCAModel ->
-  Lens (VS.Vector Double) (VS.Vector Double) (VS.Vector Double) (VS.Vector Double)
+  Lens (VS.Vector Double) (VS.Vector Double) (->) (VS.Vector Double) (VS.Vector Double)
 rowLens PCAModel {pcaComponents, pcaMean} = lens get put
   where
     meanV = A.asVector pcaMean

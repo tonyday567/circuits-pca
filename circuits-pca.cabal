@@ -9,11 +9,11 @@ author: Tony Day
 maintainer: tonyday567@gmail.com
 homepage: https://github.com/tonyday567/circuits-pca#readme
 bug-reports: https://github.com/tonyday567/circuits-pca/issues
-synopsis: PCA with a residual-owning Circuit.Poly row lens over numhask-array arrays
+synopsis: PCA with a residual-owning Circuit.Channel row lens over numhask-array arrays
 description:
   Principal component analysis on circuits: center columns, fit via thin SVD
   with hmatrix (through numhask-array), then project, reconstruct, and expose
-  a point-dependent Circuit.Poly row lens that retains reconstruction residual
+  a point-dependent Circuit.Channel row lens that retains reconstruction residual
   when scores are replaced.
 
 build-type: Simple

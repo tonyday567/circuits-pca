@@ -1,6 +1,7 @@
 -- | Smoke tests for circuits-pca.
 module Main where
 
+import Circuit.Channel (Lens, applyLens, lens)
 import Circuit.Diff.Circuit (runDiff)
 import Circuit.PCA
 import Circuit.PCA.Diff
@@ -9,7 +10,6 @@ import Circuit.PCA.Diff
     reconstructionLossD,
     scoresD,
   )
-import Circuit.Poly (Lens, applyLens, lens)
 import Control.Exception (SomeException, evaluate, try)
 import Data.Vector.Storable qualified as VS
 import Data.Vector.Unboxed qualified as VU
@@ -109,8 +109,8 @@ classicalRowFace model row =
           err = VS.zipWith (-) row (reconFor sc)
        in (sc, \sc' -> VS.zipWith (+) (reconFor sc') err)
 
--- | Same row face expressed with Circuit.Poly.lens.
-polyRowFace :: PCAModel -> Lens (VS.Vector Double) (VS.Vector Double) (VS.Vector Double) (VS.Vector Double)
+-- | Same row face expressed with Circuit.Channel.lens.
+polyRowFace :: PCAModel -> Lens (VS.Vector Double) (VS.Vector Double) (->) (VS.Vector Double) (VS.Vector Double)
 polyRowFace model = lens get put
   where
     vk = case toMatrix (pcaComponents model) of
@@ -250,7 +250,7 @@ main = do
     "second successive set retains exact residual"
     (almostEqEpsV 1e-12 res2 res0)
 
-  -- Circuit.Poly.lens row face matches the classical pair face and public rowLens.
+  -- Circuit.Channel.lens row face matches the classical pair face and public rowLens.
   let checkPolyRow row scNew =
         let (getClassical, putClassical) = classicalRowFace modelND row
             (getPoly, putPoly) = applyLens (polyRowFace modelND) row
@@ -262,7 +262,7 @@ main = do
       polyRows = [rowOff, VS.fromList [0, 0], VS.fromList [2, -1]]
       polyScores = [VS.fromList [3.25], VS.fromList [-1.5]]
   assert
-    "Circuit.Poly.lens row face matches classical and public faces"
+    "Circuit.Channel.lens row face matches classical and public faces"
     (and [checkPolyRow row scNew | row <- polyRows, scNew <- polyScores])
 
   -- diff-through-PCA-use: reconstruction loss gradient vs finite differences
